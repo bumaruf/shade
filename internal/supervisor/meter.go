@@ -42,11 +42,12 @@ func (s *Supervisor) Reading() Reading {
 }
 
 // Empty reports whether the tunnel is up with nothing running inside, as when the person quit
-// Discord. It is false when in doubt.
+// Discord. It is false when in doubt, and while Discord waits for someone to log in: an update
+// would take that for a Discord the person quit, and leave it closed.
 func (s *Supervisor) Empty() bool {
 	s.meterMu.Lock()
 	defer s.meterMu.Unlock()
-	return s.vacant != nil && s.vacant.Empty()
+	return s.vacant != nil && !s.awaitingLogin.Load() && s.vacant.Empty()
 }
 
 // useMeter points Reading and Empty at tr, or at nothing. It must be cleared before the

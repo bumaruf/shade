@@ -137,6 +137,9 @@ type Supervisor struct {
 	// leaveClosed says the person quit Discord, so ending doesn't open it.
 	leaveClosed atomic.Bool
 
+	// awaitingLogin says the tunnel is up and Discord opens in it once someone logs in.
+	awaitingLogin atomic.Bool
+
 	// Dependencies New wires to the real implementations; tests replace them.
 	openProfile    func(path string, prov profile.Provisioning) (*profile.Source, error)
 	newTransport   func(mode routing.Mode, report transport.Reporter) (transport.Transport, error)
