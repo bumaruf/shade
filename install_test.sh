@@ -34,4 +34,39 @@ for machine in aarch64 arm64; do
 done
 check "another machine has no files" "$( (release_files riscv64) 2>/dev/null && echo some || echo none)" none
 
+# A machine whose package manager is apt, dnf or pacman, recorded in $calls.
+calls=$(mktemp)
+log=$(mktemp)
+trap 'rm -f "$calls" "$log"' EXIT
+manager=
+works=1
+command() { [ "$2" = "$manager" ]; }
+has_webkit() { [ -s "$calls" ] && [ "$works" = 1 ]; }
+apt-get() { echo "apt-get $*" >>"$calls"; cat; }
+dnf() { echo "dnf $*" >>"$calls"; cat; }
+pacman() { echo "pacman $*" >>"$calls"; cat; echo "erro do pacman"; return 1; }
+
+installs() { # MANAGER WANT
+	manager=$1
+	: >"$calls"
+	echo "the rest of the script" | install_webkit "$log" >/dev/null
+	check "$1 installs WebKitGTK 6" "$(tail -n 1 "$calls")" "$2"
+	check "$1 leaves the script's stdin alone" "$(grep -c 'rest of the script' "$log")" 0
+}
+installs apt-get "apt-get install -yq libwebkitgtk-6.0-4"
+installs dnf "dnf install -yq webkitgtk6.0"
+installs pacman "pacman -S --needed --noconfirm webkitgtk-6.0"
+
+works=0
+told=$(install_webkit "$log" && echo "and it went on")
+case $told in
+*"não consegui instalar o WebKitGTK 6"*"erro do pacman"*"and it went on") echo "ok: a failed package install doesn't stop Shade's" ;;
+*) echo "FAIL: a failed package install says: $told"; failed=1 ;;
+esac
+
+works=1
+echo there >"$calls"
+install_webkit "$log"
+check "nothing is installed where WebKitGTK 6 is" "$(cat "$calls")" there
+
 exit $failed

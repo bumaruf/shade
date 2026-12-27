@@ -26,9 +26,10 @@ arquivo só, e cria:
 Ao terminar, o `install.sh` abre o app na bandeja da sua sessão (instalando por
 SSH, sem sessão aberta, abra pelo menu); aberto uma vez, o app liga o próprio
 início no login (dá para desligar nas configurações).
-Sem o WebKitGTK 6, o serviço é instalado assim mesmo e o `install.sh` diz qual
-pacote instalar para a janela abrir. Em Linux arm64, onde ainda não há Shade,
-ele diz isso e para, sem mudar nada.
+Se falta o WebKitGTK 6, que a janela usa, o `install.sh` o instala pelo `apt`,
+`dnf` ou `pacman`. Quando não consegue, o serviço é instalado assim mesmo e ele
+diz qual pacote falta para a janela abrir. Em Linux arm64, onde ainda não há
+Shade, ele diz isso e para, sem mudar nada.
 
 Para remover: `sudo sh install.sh --uninstall`. Saem o programa, o serviço, a
 entrada de menu e os links; a sua conta e as configurações do app ficam, para
