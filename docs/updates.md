@@ -21,6 +21,7 @@ de novo em 1 minuto, depois em 2, 4 e assim até 1 hora.
 | salas | 5 minutos sem jogo, com uma janela aberta (ou na bandeja), que religa as salas. Há jogo quando passam 2 pacotes por segundo ou mais entre este PC e os outros, na média de um minuto; menos que isso é o que PCs parados trocam sozinhos |
 | túnel com o Discord aberto | a pessoa desligar o túnel ou sair do Discord, ou o túnel cair |
 | túnel com o Discord fechado há 5 minutos | nada além disso: o túnel volta, e o Discord continua fechado |
+| túnel esperando alguém entrar no Windows para abrir o Discord | alguém entrar, ou o túnel cair ou ser desligado |
 | túnel que não consegue conectar, com o Discord na rede normal | nada: o Discord não é tocado, e uma versão nova pode ser o conserto |
 
 Com o Discord aberto no túnel não existe um momento seguro: atualizar fecha e

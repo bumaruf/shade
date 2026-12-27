@@ -25,6 +25,30 @@ func Cause(err error) string {
 	return typeName(err)
 }
 
+// partError is a failure of one part of a step, which its cause names.
+type partError struct {
+	part string
+	err  error
+}
+
+// In has err's cause name the part that failed, in words that are the same for everyone.
+func In(part string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return &partError{part, err}
+}
+
+func (e *partError) Error() string { return e.err.Error() }
+func (e *partError) Unwrap() error { return e.err }
+
+func (e *partError) ReportCause() string {
+	if cause := Cause(e.err); cause != unnamed {
+		return e.part + ": " + cause
+	}
+	return e.part
+}
+
 // known is the first cause in err's tree with a name, outermost first.
 func known(err error) string {
 	switch e := err.(type) {
@@ -76,6 +100,9 @@ func unwrap(err error) []error {
 	return nil
 }
 
+// unnamed is the cause of an error that is only text.
+const unnamed = "other"
+
 // textTypes hold nothing but text, so their name says nothing.
 var textTypes = map[string]bool{
 	fmt.Sprintf("%T", errors.New("")):           true,
@@ -94,7 +121,7 @@ func typeName(err error) string {
 	if name := fmt.Sprintf("%T", err); !textTypes[name] {
 		return name
 	}
-	return "other"
+	return unnamed
 }
 
 // Outage reports a failure only once it lasted After without a success in between. Its caller

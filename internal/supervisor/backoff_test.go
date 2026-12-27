@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bumaruf/discord-go-vpn/internal/discord"
 	"github.com/bumaruf/discord-go-vpn/internal/profile"
 	"github.com/bumaruf/discord-go-vpn/internal/profile/profiletest"
 	"github.com/bumaruf/discord-go-vpn/internal/routing"
@@ -31,9 +32,12 @@ type step struct {
 	startErr   error
 	readyErr   error
 	openErr    error
-	drop       bool
-	renewErr   error                    // already waiting on the session's renewal channel
-	report     func(transport.Reporter) // what Start reports before returning
+	// dropsWaiting drops the session before the login.
+	dropsWaiting bool
+	loggedOut    int // how many times Open finds nobody logged in, before openErr
+	drop         bool
+	renewErr     error                    // already waiting on the session's renewal channel
+	report       func(transport.Reporter) // what Start reports before returning
 }
 
 var fail = step{profileErr: errConnect}
@@ -174,6 +178,7 @@ type fakeTransport struct {
 	renewals   chan error
 	report     transport.Reporter
 	readyCalls int
+	awaiting   bool // Open last found nobody logged in
 }
 
 func (f *fakeTransport) Start(*wg.Config) error {
@@ -205,6 +210,9 @@ func (f *fakeTransport) Ready() error {
 	}
 	f.h.probes = append(f.h.probes, f.h.sup.Status())
 	f.h.probeTunnels = append(f.h.probeTunnels, f.h.tunnel)
+	if f.awaiting && !f.step.dropsWaiting {
+		return nil
+	}
 	if f.step.drop {
 		return errors.New("tunnel stopped answering")
 	}
@@ -214,6 +222,10 @@ func (f *fakeTransport) Ready() error {
 
 func (f *fakeTransport) Open(path string) (string, error) {
 	f.h.record("open-discord#%d %s", f.id, path)
+	if f.awaiting = f.step.loggedOut > 0; f.awaiting {
+		f.step.loggedOut--
+		return "", fmt.Errorf("opening: %w", discord.ErrNobodyLoggedIn)
+	}
 	return path, f.step.openErr
 }
 

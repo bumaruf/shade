@@ -470,3 +470,24 @@ func TestAnOutageIsReportedOnceItLasts(t *testing.T) {
 		t.Errorf("received %d events, want 1", n)
 	}
 }
+
+func TestACauseSaysThePartThatFailed(t *testing.T) {
+	for want, err := range map[string]error{
+		"dns: exit 7": errorreport.In("dns", fmt.Errorf("x: %w", codeError{})),
+		"checksum":    errorreport.In("checksum", errors.New("bia@exemplo.com")),
+		"start: dns":  errorreport.In("start", errorreport.In("dns", errors.New("x"))),
+		"download: errno " + fmt.Sprint(int(syscall.ECONNRESET)): fmt.Errorf("x: %w", errorreport.In("download", syscall.ECONNRESET)),
+	} {
+		if got := errorreport.Cause(err); got != want {
+			t.Errorf("cause = %q, want %q", got, want)
+		}
+	}
+	if err := errorreport.In("dns", nil); err != nil {
+		t.Errorf("no failure became %v", err)
+	}
+}
+
+type codeError struct{}
+
+func (codeError) Error() string       { return "x" }
+func (codeError) ReportCause() string { return "exit 7" }

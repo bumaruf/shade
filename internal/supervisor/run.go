@@ -114,20 +114,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 			s.set(func(st *Status) { st.DiscordTunneled = true })
 		} else {
 			s.set(func(st *Status) { st.OpeningDiscord = true })
-			_, err = sess.tr.Open(s.opts.DiscordPath)
-			closed = err != nil
-			s.set(func(st *Status) {
-				st.DiscordTunneled, st.OpeningDiscord = err == nil, false
-				switch {
-				case errors.Is(err, discord.ErrNotFound):
-					st.Warning = "não encontrei o Discord instalado"
-				case err != nil:
-					st.Warning = "não consegui abrir o Discord no túnel: " + errtext.Translate(err)
-				}
-			})
-			if err != nil && !errors.Is(err, discord.ErrNotFound) {
-				s.opts.Reports.Report(errorreport.DiscordNotOpened, "open", err)
-			}
+			closed = !s.openDiscord(sess.tr)
 		}
 
 		s.set(func(st *Status) {
@@ -142,9 +129,10 @@ func (s *Supervisor) Run(ctx context.Context) {
 		// the channel, it would skip the next backoff.
 		drain(s.nudge)
 
-		s.watch(ctx, sess)
+		s.watch(ctx, sess, func() { closed = !s.openDiscord(sess.tr) })
 
 		empty := s.opts.Leave != nil && s.Empty()
+		s.awaitingLogin.Store(false)
 		s.useMeter(nil)
 		s.set(func(st *Status) { st.Endpoint, st.Address = "", "" })
 		// Closed before the next attempt: both transports tear down by fixed
@@ -156,6 +144,35 @@ func (s *Supervisor) Run(ctx context.Context) {
 			return
 		}
 	}
+}
+
+const loginWarning = "o Discord abre no túnel quando alguém entrar no Windows"
+
+// openDiscord opens Discord in tr's tunnel, or leaves awaitingLogin set for watch to try again.
+func (s *Supervisor) openDiscord(tr transport.Transport) (opened bool) {
+	_, err := tr.Open(s.opts.DiscordPath)
+	loggedOut := errors.Is(err, discord.ErrNobodyLoggedIn)
+	waited := s.awaitingLogin.Swap(loggedOut)
+	if loggedOut && waited {
+		return false
+	}
+	s.set(func(st *Status) {
+		st.DiscordTunneled, st.OpeningDiscord = err == nil, false
+		switch {
+		case loggedOut:
+			st.Warning = loginWarning
+		case errors.Is(err, discord.ErrNotFound):
+			st.Warning = "não encontrei o Discord instalado"
+		case err != nil:
+			st.Warning = "não consegui abrir o Discord no túnel: " + errtext.Translate(err)
+		case waited:
+			st.Warning = ""
+		}
+	})
+	if err != nil && !loggedOut && !errors.Is(err, discord.ErrNotFound) {
+		s.opts.Reports.Report(errorreport.DiscordNotOpened, "open", err)
+	}
+	return err == nil
 }
 
 // describe names where the session leads, for the screen.
@@ -210,8 +227,9 @@ func (s *Supervisor) connect(ctx context.Context) (sess *session, step string, e
 	return sess, "", nil
 }
 
-// watch probes the live tunnel and returns as soon as it stops answering.
-func (s *Supervisor) watch(ctx context.Context, sess *session) {
+// watch probes the live tunnel and returns as soon as it stops answering. It
+// calls openDiscord while that waits for someone to log in.
+func (s *Supervisor) watch(ctx context.Context, sess *session, openDiscord func()) {
 	health := time.NewTicker(s.opts.ProbeEvery)
 	defer health.Stop()
 
@@ -239,6 +257,9 @@ func (s *Supervisor) watch(ctx context.Context, sess *session) {
 			if err := sess.tr.Ready(); err != nil {
 				s.set(func(st *Status) { st.LastError, st.LastErrorAt = err, time.Now() })
 				return
+			}
+			if s.awaitingLogin.Load() {
+				openDiscord()
 			}
 		}
 	}

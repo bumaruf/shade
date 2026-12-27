@@ -80,7 +80,7 @@ Quando algo crítico falha, o app avisa o dono pelo [Sentry](https://sentry.io):
 |---|---|
 | `crash` | o serviço, a janela ou o app Android morreu; quem envia é a execução seguinte |
 | `tunnel_gave_up` | o túnel do Discord falhou 3 vezes seguidas com a internet funcionando (o site do Shade respondeu); conta recusada, dispositivo bloqueado e limite atingido não contam |
-| `discord_not_opened` | o Discord está instalado, mas não abriu no túnel |
+| `discord_not_opened` | o Discord está instalado, mas não abriu no túnel; sem ninguém logado no Windows não conta: ele abre depois do login |
 | `update_failing` | a atualização falhou 5 vezes seguidas, cerca de meia hora, com a internet funcionando |
 | `rooms_down` | a interface das salas falhou 3 vezes seguidas |
 

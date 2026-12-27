@@ -150,7 +150,7 @@ O SmartScreen avisa na primeira execução e o Defender pode marcar o arquivo co
 estatístico**, não uma assinatura de vírus conhecido.
 
 O que ele vê é um executável **sem assinatura digital** que pede administrador,
-encerra processos (`taskkill /F`), instala software pelo `winget`, levanta um
+encerra processos (`taskkill /F`), baixa e instala o WireSock, levanta um
 filtro de rede no kernel e grava uma chave privada num arquivo temporário. Cada
 item tem um motivo nesta documentação; juntos, num binário que pouca gente baixou,
 disparam a heurística.
