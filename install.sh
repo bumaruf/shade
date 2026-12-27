@@ -4,8 +4,9 @@
 # window, opened from the menu and the app's links. Updates come through the
 # client's own signed updater, which the service runs before each connection.
 #
-# This script only fetches the program, which installs itself ("shade system
-# install", internal/sysinstall). There is no build for Linux arm64.
+# This script only installs WebKitGTK 6, which the window needs, and fetches the
+# program, which installs itself ("shade system install", internal/sysinstall).
+# There is no build for Linux arm64.
 #
 #   curl -fsSL https://raw.githubusercontent.com/bumaruf/shade/main/install.sh | sudo sh
 #
@@ -57,6 +58,31 @@ fetch() {
 	(cd "$tmp" && grep " $1\$" SHA256SUMS | sha256sum -c --status) || die "o arquivo $1 baixado não confere com o SHA256SUMS"
 }
 
+has_webkit() { ldconfig -p 2>/dev/null | grep -q 'libwebkitgtk-6\.0\.so\.4 '; }
+
+# install_webkit installs WebKitGTK 6, which the window links, with the distribution's package
+# manager: each one there until it works, since a machine may have another's too. Failing leaves the service to work without the window, and "system install" says which
+# package is missing. Piped to sh, this script is the stdin a package manager would read.
+install_webkit() {
+	has_webkit && return 0
+	say "instalando o WebKitGTK 6, que a janela do Shade usa…"
+	{
+		if command -v apt-get; then
+			apt-get update -q
+			DEBIAN_FRONTEND=noninteractive apt-get install -yq libwebkitgtk-6.0-4
+		fi
+		if ! has_webkit && command -v dnf; then
+			dnf install -yq webkitgtk6.0
+		fi
+		if ! has_webkit && command -v pacman; then
+			pacman -S --needed --noconfirm webkitgtk-6.0
+		fi
+	} </dev/null >"$1" 2>&1 || true
+	has_webkit && return 0
+	say "não consegui instalar o WebKitGTK 6:"
+	tail -n 3 "$1" | sed 's/^/    /'
+}
+
 [ "${INSTALL_SH_LIB:-}" = 1 ] && return 0
 
 [ "$(id -u)" = 0 ] || die "rode como root: curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sudo sh"
@@ -93,6 +119,7 @@ else
 	fetch "$asset"
 fi
 chmod +x "$tmp/$asset"
+install_webkit "$tmp/webkit.log"
 
 "$tmp/$asset" system install -user "$owner" -binary "$tmp/$asset"
 echo
