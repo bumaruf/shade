@@ -117,7 +117,7 @@ O modo é escolhido pelo sistema.
 | **Modo** | `netns` | `wiresock` |
 | **Mecanismo** | o Discord roda num namespace de rede cuja única saída é o túnel | o WireSock instala um filtro WFP no kernel que captura só os processos do Discord |
 | **Privilégio** | `root`: o serviço | SYSTEM: o serviço (instalá-lo pede o UAC uma vez) |
-| **Dependências** | `iproute2` (comando `ip`) | WireSock, instalado sozinho pelo `winget` na primeira execução |
+| **Dependências** | `iproute2` (comando `ip`) | WireSock, baixado do site oficial e instalado pelo serviço na primeira conexão |
 
 Fora do Linux e do Windows não há modo: capturar um processo inteiro depende de
 um mecanismo do sistema operacional. O programa diz isso e para, em vez de subir

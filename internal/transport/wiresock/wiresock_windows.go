@@ -5,23 +5,29 @@
 package wiresock
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
+	"runtime"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 
+	"github.com/bumaruf/discord-go-vpn/internal/errorreport"
 	"github.com/bumaruf/discord-go-vpn/internal/errtext"
 	"github.com/bumaruf/discord-go-vpn/internal/platform/console"
 	"github.com/bumaruf/discord-go-vpn/internal/platform/tasklist"
 	"github.com/bumaruf/discord-go-vpn/internal/wg"
 )
 
-const wiresockPackage = "NTKERNEL.WireSockVPNClientCLI"
+const (
+	wiresockPackage = "NTKERNEL.WireSockVPNClientCLI"
+	installTimeout  = 10 * time.Minute
+)
 
 type Tunnel struct {
 	cmd  *exec.Cmd
@@ -52,39 +58,43 @@ var errNotInstalled = errors.New("o WireSock não está instalado")
 // lookup failure.
 func IsNotInstalled(err error) bool { return errors.Is(err, errNotInstalled) }
 
+// Install needs an administrator. It doesn't trust the installer's exit code, which also asks
+// for a restart: what counts is whether the client is there.
 func Install() error {
-	if _, err := exec.LookPath("winget"); err != nil {
-		return fmt.Errorf("o WireSock não está instalado e o winget não existe nesta máquina.\n" +
-			"  instale o WireSock manualmente: https://www.wiresock.net/\n" +
-			"  (ele é o que filtra o túnel por aplicativo; sem ele a mídia do vídeo escapa)")
+	in, ok := installers[runtime.GOARCH]
+	if !ok {
+		return errorreport.In("wiresock arch", fmt.Errorf("o WireSock não tem versão para %s", runtime.GOARCH))
 	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), installTimeout)
+	defer cancel()
+	// Beside the program, where only an administrator writes: anyone can leave a DLL in the
+	// temporary folder for what runs from there to load.
+	dir, err := os.MkdirTemp(filepath.Dir(exe), "wiresock-*")
+	if err != nil {
+		return errorreport.In("wiresock download", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
 
-	if output, err := winget(wiresockPackage); err != nil {
-		return fmt.Errorf("não consegui instalar o WireSock: %w\n  %s\n"+
-			"  tente à mão:  winget install %s",
-			err, firstLine(output), wiresockPackage)
+	path, err := download(ctx, in, dir)
+	if err != nil {
+		return byHand(err)
 	}
-
-	if _, err := Find(); err != nil {
-		return fmt.Errorf("o winget terminou mas o wiresock-client.exe não apareceu.\n" +
-			"  reinicie o computador e tente de novo")
+	ran := exec.CommandContext(ctx, path, "/S", "/NCRC").Run()
+	if _, err := Find(); err == nil {
+		return nil
 	}
-	return nil
+	if ran == nil {
+		ran = errors.New("o instalador terminou, mas o wiresock-client.exe não apareceu")
+	}
+	return byHand(errorreport.In("wiresock install", ran))
 }
 
-func winget(id string) (string, error) {
-	cmd := exec.Command("winget", "install", id,
-		"--accept-package-agreements", "--accept-source-agreements", "--silent")
-	output, err := cmd.CombinedOutput()
-	return string(output), err
-}
-
-func firstLine(text string) string {
-	text = strings.TrimSpace(text)
-	if i := strings.IndexByte(text, '\n'); i >= 0 {
-		return strings.TrimSpace(text[:i])
-	}
-	return text
+func byHand(err error) error {
+	return fmt.Errorf("não consegui instalar o WireSock: %w\n  tente à mão:  winget install %s", err, wiresockPackage)
 }
 
 // writeConfig writes the file wiresock-client runs, which only reads its config
