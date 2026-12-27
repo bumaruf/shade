@@ -1,6 +1,6 @@
 #!/bin/sh
-# Checks install.sh's choice of release file and what it says without a build,
-# by loading its functions without running it.
+# Checks install.sh's choice of release file, what it says without a build and how it installs
+# WebKitGTK 6, by loading its functions without running it.
 #
 #   sh install_test.sh
 set -eu
@@ -40,8 +40,9 @@ log=$(mktemp)
 trap 'rm -f "$calls" "$log"' EXIT
 manager=
 works=1
-command() { [ "$2" = "$manager" ]; }
-has_webkit() { [ -s "$calls" ] && [ "$works" = 1 ]; }
+installed=6.0
+command() { case " $manager " in *" $2 "*) ;; *) return 1 ;; esac; }
+has_webkit() { [ "$works" = 1 ] && grep -q "$installed" "$calls"; }
 apt-get() { echo "apt-get $*" >>"$calls"; cat; }
 dnf() { echo "dnf $*" >>"$calls"; cat; }
 pacman() { echo "pacman $*" >>"$calls"; cat; echo "erro do pacman"; return 1; }
@@ -56,6 +57,16 @@ installs() { # MANAGER WANT
 installs apt-get "apt-get install -yq libwebkitgtk-6.0-4"
 installs dnf "dnf install -yq webkitgtk6.0"
 installs pacman "pacman -S --needed --noconfirm webkitgtk-6.0"
+
+installed="^dnf"
+installs "apt-get dnf" "dnf install -yq webkitgtk6.0"
+installed=there
+
+for package in $(sed -n '/webkitPackages = /,/^}/s/^\t{"[a-z]*", "\([^"]*\)".*/\1/p' "$here/internal/window/open.go"); do
+	grep -q " $package\$" "$here/install.sh" && echo "ok: $package is the window's" && continue
+	echo "FAIL: install.sh doesn't install $package, which the window names"
+	failed=1
+done
 
 works=0
 told=$(install_webkit "$log" && echo "and it went on")
