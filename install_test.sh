@@ -69,6 +69,7 @@ for package in $(sed -n '/webkitPackages = /,/^}/s/^\t{"[a-z]*", "\([^"]*\)".*/\
 done
 
 works=0
+manager=pacman
 told=$(install_webkit "$log" && echo "and it went on")
 case $told in
 *"não consegui instalar o WebKitGTK 6"*"erro do pacman"*"and it went on") echo "ok: a failed package install doesn't stop Shade's" ;;

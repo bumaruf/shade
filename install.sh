@@ -4,8 +4,9 @@
 # window, opened from the menu and the app's links. Updates come through the
 # client's own signed updater, which the service runs before each connection.
 #
-# This script only installs WebKitGTK 6, which the window needs, and fetches the program, which installs itself ("shade system
-# install", internal/sysinstall). There is no build for Linux arm64.
+# This script only installs WebKitGTK 6, which the window needs, and fetches the
+# program, which installs itself ("shade system install", internal/sysinstall).
+# There is no build for Linux arm64.
 #
 #   curl -fsSL https://raw.githubusercontent.com/bumaruf/shade/main/install.sh | sudo sh
 #
