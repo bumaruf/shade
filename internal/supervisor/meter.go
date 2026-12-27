@@ -46,7 +46,7 @@ func (s *Supervisor) Reading() Reading {
 func (s *Supervisor) Empty() bool {
 	s.meterMu.Lock()
 	defer s.meterMu.Unlock()
-	return s.vacant != nil && s.vacant.Empty()
+	return s.vacant != nil && !s.awaitingLogin.Load() && s.vacant.Empty()
 }
 
 // useMeter points Reading and Empty at tr, or at nothing. It must be cleared before the

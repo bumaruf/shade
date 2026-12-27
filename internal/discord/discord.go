@@ -24,6 +24,9 @@ var ErrNotFound = errors.New("não encontrei o Discord instalado.\n" +
 	"    -discord /caminho/do/executável\n" +
 	"  no Windows costuma ser  %LOCALAPPDATA%\\Discord\\app-1.0.xxxx\\Discord.exe")
 
+// ErrNobodyLoggedIn is a Windows whose screen has nobody logged in, for Discord to open to.
+var ErrNobodyLoggedIn = errors.New("ninguém está logado no computador")
+
 // Find looks for Discord the way the desktop would open it: the person's own
 // desktop entry first, then PATH, then the usual install paths.
 func Find() (string, error) {

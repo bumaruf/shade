@@ -3,6 +3,7 @@
 package discord
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -65,10 +66,12 @@ func runningAsSystem() bool {
 func consoleUserToken() (windows.Token, error) {
 	session := windows.WTSGetActiveConsoleSessionId()
 	if session == 0xFFFFFFFF {
-		return 0, fmt.Errorf("ninguém está logado no computador")
+		return 0, ErrNobodyLoggedIn
 	}
 	var token windows.Token
-	if err := windows.WTSQueryUserToken(session, &token); err != nil {
+	if err := windows.WTSQueryUserToken(session, &token); errors.Is(err, windows.ERROR_NO_TOKEN) {
+		return 0, ErrNobodyLoggedIn
+	} else if err != nil {
 		return 0, fmt.Errorf("lendo quem está logado: %w", err)
 	}
 	return token, nil
