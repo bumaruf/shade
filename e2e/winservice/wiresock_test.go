@@ -43,7 +43,7 @@ func TestTheServicesAccountInstallsWireSock(t *testing.T) {
 			t.Fatalf("schtasks %v: %v\n%s", args, err, out)
 		}
 	}
-	schtasks("/Create", "/F", "/TN", task, "/RU", "SYSTEM", "/SC", "ONCE", "/ST", "00:00", "/TR", script)
+	schtasks("/Create", "/F", "/TN", task, "/RU", "SYSTEM", "/SC", "ONCE", "/ST", "00:00", "/TR", `"`+script+`"`)
 	t.Cleanup(func() { _ = exec.Command("schtasks", "/Delete", "/F", "/TN", task).Run() })
 	schtasks("/Run", "/TN", task)
 

@@ -58,16 +58,31 @@ var errNotInstalled = errors.New("o WireSock não está instalado")
 // lookup failure.
 func IsNotInstalled(err error) bool { return errors.Is(err, errNotInstalled) }
 
-// Install needs an administrator. It doesn't trust the installer's exit code, which also asks
-// for a restart: what counts is whether the client is there.
+var installs holdOff
+
+// Install needs an administrator.
 func Install() error {
+	if err := installs.do(install); err != nil {
+		return fmt.Errorf("não consegui instalar o WireSock: %w\n  tente à mão:  winget install %s", err, wiresockPackage)
+	}
+	return nil
+}
+
+// install doesn't trust the installer's exit code, which also asks for a restart: what counts is
+// whether the client is there.
+func install() error {
 	in, ok := installers[runtime.GOARCH]
 	if !ok {
 		return errorreport.In("wiresock arch", fmt.Errorf("o WireSock não tem versão para %s", runtime.GOARCH))
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		return err
+		return errorreport.In("wiresock folder", err)
+	}
+	// What a run that was killed left.
+	stale, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), "wiresock-*"))
+	for _, path := range stale {
+		_ = os.RemoveAll(path)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), installTimeout)
 	defer cancel()
@@ -75,26 +90,22 @@ func Install() error {
 	// temporary folder for what runs from there to load.
 	dir, err := os.MkdirTemp(filepath.Dir(exe), "wiresock-*")
 	if err != nil {
-		return errorreport.In("wiresock download", err)
+		return errorreport.In("wiresock folder", err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 
 	path, err := download(ctx, in, dir)
 	if err != nil {
-		return byHand(err)
+		return err
 	}
-	ran := exec.CommandContext(ctx, path, "/S", "/NCRC").Run()
+	ran := exec.CommandContext(ctx, path, silentInstall...).Run()
 	if _, err := Find(); err == nil {
 		return nil
 	}
 	if ran == nil {
 		ran = errors.New("o instalador terminou, mas o wiresock-client.exe não apareceu")
 	}
-	return byHand(errorreport.In("wiresock install", ran))
-}
-
-func byHand(err error) error {
-	return fmt.Errorf("não consegui instalar o WireSock: %w\n  tente à mão:  winget install %s", err, wiresockPackage)
+	return errorreport.In("wiresock install", fmt.Errorf("%w: %w", errInstaller, ran))
 }
 
 // writeConfig writes the file wiresock-client runs, which only reads its config

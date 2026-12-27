@@ -45,7 +45,7 @@ func Open() (*Device, error) {
 	name, err := tunDev.Name()
 	if err != nil {
 		tunDev.Close()
-		return nil, err
+		return nil, errorreport.In("create", err)
 	}
 	if err := linkUp(name, wg.DefaultMTU); err != nil {
 		tunDev.Close()

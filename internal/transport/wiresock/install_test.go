@@ -3,11 +3,16 @@ package wiresock
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/bumaruf/discord-go-vpn/internal/errorreport"
 )
@@ -65,6 +70,47 @@ func TestDownloadRefusesAnyOtherFile(t *testing.T) {
 				t.Errorf("left %v behind", left)
 			}
 		})
+	}
+}
+
+func TestAnInstallThatCantWorkIsNotRepeatedAtEachTry(t *testing.T) {
+	for name, c := range map[string]struct {
+		err       error
+		soon, all int // installs run right after, and after the hold
+	}{
+		"installer failing": {fmt.Errorf("x: %w", errInstaller), 1, 2},
+		"file changed":      {errorreport.In("wiresock checksum", errChecksum), 1, 2},
+		"no network":        {errorreport.In("wiresock download", errors.New("x")), 2, 3},
+		"installed":         {nil, 2, 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var h holdOff
+				runs := 0
+				try := func() {
+					if err := h.do(func() error { runs++; return c.err }); !errors.Is(err, c.err) {
+						t.Errorf("answered %v, want %v", err, c.err)
+					}
+				}
+				try()
+				time.Sleep(30 * time.Second)
+				try()
+				if runs != c.soon {
+					t.Errorf("%d installs in 30s, want %d", runs, c.soon)
+				}
+				time.Sleep(holdFor)
+				try()
+				if runs != c.all {
+					t.Errorf("%d installs after the hold, want %d", runs, c.all)
+				}
+			})
+		})
+	}
+}
+
+func TestTheSilentInstallNeverRestartsTheComputer(t *testing.T) {
+	if !slices.Contains(silentInstall, "/norestart") {
+		t.Errorf("switches = %q", silentInstall)
 	}
 }
 
