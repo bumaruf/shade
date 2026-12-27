@@ -37,15 +37,18 @@ check "another machine has no files" "$( (release_files riscv64) 2>/dev/null && 
 # A machine whose package manager is apt, dnf or pacman, recorded in $calls.
 calls=$(mktemp)
 log=$(mktemp)
-trap 'rm -f "$calls" "$log"' EXIT
+bin=$(mktemp -d)
+trap 'rm -rf "$calls" "$log" "$bin"' EXIT
 manager=
 works=1
 installed=6.0
 command() { case " $manager " in *" $2 "*) ;; *) return 1 ;; esac; }
 has_webkit() { [ "$works" = 1 ] && grep -q "$installed" "$calls"; }
-apt-get() { echo "apt-get $*" >>"$calls"; cat; }
-dnf() { echo "dnf $*" >>"$calls"; cat; }
-pacman() { echo "pacman $*" >>"$calls"; cat; echo "erro do pacman"; return 1; }
+for fake in apt-get dnf pacman; do
+	printf '#!/bin/sh\necho "%s $*" >>"%s"\ncat\necho "erro do %s"\nexit 1\n' "$fake" "$calls" "$fake" >"$bin/$fake"
+	chmod +x "$bin/$fake"
+done
+PATH=$bin:$PATH
 
 installs() { # MANAGER WANT
 	manager=$1
