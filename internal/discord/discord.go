@@ -24,7 +24,7 @@ var ErrNotFound = errors.New("não encontrei o Discord instalado.\n" +
 	"    -discord /caminho/do/executável\n" +
 	"  no Windows costuma ser  %LOCALAPPDATA%\\Discord\\app-1.0.xxxx\\Discord.exe")
 
-// ErrNobodyLoggedIn is a Windows whose screen has nobody logged in, for Discord to open to.
+// ErrNobodyLoggedIn means nobody is logged in at the computer, so Discord has no session to open in.
 var ErrNobodyLoggedIn = errors.New("ninguém está logado no computador")
 
 // Find looks for Discord the way the desktop would open it: the person's own

@@ -24,6 +24,31 @@ func TestDiscordOpensOnceSomeoneLogsIn(t *testing.T) {
 	}
 }
 
+func TestATunnelThatDropsBeforeTheLoginWaitsAgainInTheNext(t *testing.T) {
+	h := newHarness(t, Options{DiscordPath: discordPath}, step{loggedOut: 1, drop: true, dropsWaiting: true}, step{loggedOut: 1, dropsWaiting: true, drop: true}, fail)
+	h.run()
+	if len(h.probes) != 2 {
+		t.Fatalf("probes = %+v, want one in each tunnel", h.probes)
+	}
+	if again := h.probes[1]; again.OpeningDiscord || again.Warning != loginWarning {
+		t.Errorf("in the second tunnel: %+v", again)
+	}
+}
+
+func TestADiscordOpenedAfterTheLoginStaysOutsideOnceHandedBack(t *testing.T) {
+	h := newHarness(t, Options{DiscordPath: discordPath}, step{loggedOut: 1, drop: true}, fail, fail, fail)
+	h.run()
+	restarts := 0
+	for _, e := range h.events {
+		if e == "restart-discord "+discordPath {
+			restarts++
+		}
+	}
+	if restarts != 1 {
+		t.Errorf("Discord reopened outside %d times, want only the hand-back: %q", restarts, h.events)
+	}
+}
+
 func TestNobodyLoggedInIsNotReported(t *testing.T) {
 	if got := reported(t, errorreport.DiscordNotOpened, 0, http.StatusOK, step{loggedOut: 2}); len(got) != 0 {
 		t.Errorf("received %+v", got)

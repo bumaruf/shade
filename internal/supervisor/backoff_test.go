@@ -32,10 +32,12 @@ type step struct {
 	startErr   error
 	readyErr   error
 	openErr    error
-	loggedOut  int // how many times Open finds nobody logged in, before openErr
-	drop       bool
-	renewErr   error                    // already waiting on the session's renewal channel
-	report     func(transport.Reporter) // what Start reports before returning
+	// dropsWaiting drops the session before the login.
+	dropsWaiting bool
+	loggedOut    int // how many times Open finds nobody logged in, before openErr
+	drop         bool
+	renewErr     error                    // already waiting on the session's renewal channel
+	report       func(transport.Reporter) // what Start reports before returning
 }
 
 var fail = step{profileErr: errConnect}
@@ -208,7 +210,7 @@ func (f *fakeTransport) Ready() error {
 	}
 	f.h.probes = append(f.h.probes, f.h.sup.Status())
 	f.h.probeTunnels = append(f.h.probeTunnels, f.h.tunnel)
-	if f.awaiting {
+	if f.awaiting && !f.step.dropsWaiting {
 		return nil
 	}
 	if f.step.drop {
