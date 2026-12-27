@@ -3,12 +3,9 @@
 package rooms
 
 import (
-	"fmt"
 	"net"
 	"net/netip"
-	"os/exec"
 	"strconv"
-	"strings"
 )
 
 func linkUp(name string, mtu int) error {
@@ -52,19 +49,11 @@ func setDNS(string) error {
 func clearDNS(string) { _ = powershell(clearDNSScript()) }
 
 func powershell(script string) error {
-	if out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).CombinedOutput(); err != nil {
-		return fmt.Errorf("powershell: %v: %s", err, strings.TrimSpace(string(out)))
-	}
-	return nil
+	return run("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 }
 
 func mask(p netip.Prefix) string {
 	return net.IP(net.CIDRMask(p.Bits(), 32)).String()
 }
 
-func netsh(args ...string) error {
-	if out, err := exec.Command("netsh", args...).CombinedOutput(); err != nil {
-		return fmt.Errorf("netsh %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
+func netsh(args ...string) error { return run("netsh", args...) }

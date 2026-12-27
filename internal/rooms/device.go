@@ -17,6 +17,7 @@ import (
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun"
 
+	"github.com/bumaruf/discord-go-vpn/internal/errorreport"
 	"github.com/bumaruf/discord-go-vpn/internal/wg"
 )
 
@@ -35,20 +36,20 @@ type Device struct {
 // Open creates the interface, up and empty; Apply configures it.
 func Open() (*Device, error) {
 	if err := prepareTUN(); err != nil {
-		return nil, err
+		return nil, errorreport.In("wintun", err)
 	}
 	tunDev, err := tun.CreateTUN(InterfaceName, wg.DefaultMTU)
 	if err != nil {
-		return nil, fmt.Errorf("criando a interface das salas: %w", err)
+		return nil, errorreport.In("create", fmt.Errorf("criando a interface das salas: %w", err))
 	}
 	name, err := tunDev.Name()
 	if err != nil {
 		tunDev.Close()
-		return nil, err
+		return nil, errorreport.In("create", err)
 	}
 	if err := linkUp(name, wg.DefaultMTU); err != nil {
 		tunDev.Close()
-		return nil, err
+		return nil, errorreport.In("link up", err)
 	}
 	hooked := newHookedTUN(tunDev)
 	dev := device.NewDevice(hooked, newBind(), device.NewLogger(device.LogLevelSilent, ""))
@@ -60,16 +61,16 @@ func Open() (*Device, error) {
 	}
 	if err != nil {
 		dev.Close()
-		return nil, fmt.Errorf("abrindo a porta da interface das salas: %w", err)
+		return nil, errorreport.In("port", fmt.Errorf("abrindo a porta da interface das salas: %w", err))
 	}
 	hooked.direct.port = uint16(port)
 	if err := dev.Up(); err != nil {
 		dev.Close()
-		return nil, fmt.Errorf("subindo a interface das salas: %w", err)
+		return nil, errorreport.In("device up", fmt.Errorf("subindo a interface das salas: %w", err))
 	}
 	if err := openRoutes(name); err != nil {
 		dev.Close()
-		return nil, err
+		return nil, errorreport.In("routes", err)
 	}
 	// Without a resolver for the domain, rooms still work by address; without
 	// the firewall rule, the person can still allow a game when Windows asks.
@@ -98,10 +99,10 @@ func (d *Device) Apply(cfg Config) error {
 	add, remove := addressDelta(d.applied.Addresses, cfg.Addresses)
 	if len(add)+len(remove) > 0 {
 		if err := syncAddresses(d.name, add, remove); err != nil {
-			return err
+			return errorreport.In("addresses", err)
 		}
 		if err := syncRoutes(d.name, cfg.TakesBroadcasts()); err != nil {
-			return err
+			return errorreport.In("routes", err)
 		}
 	}
 	d.hooks.direct.set(cfg)

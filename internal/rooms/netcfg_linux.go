@@ -3,11 +3,8 @@
 package rooms
 
 import (
-	"fmt"
 	"net/netip"
-	"os/exec"
 	"strconv"
-	"strings"
 
 	"github.com/bumaruf/discord-go-vpn/internal/roomname"
 )
@@ -60,10 +57,3 @@ func allowMembers(string) error { return nil }
 func clearDNS(string) {}
 
 func ip(args ...string) error { return run("ip", args...) }
-
-func run(name string, args ...string) error {
-	if out, err := exec.Command(name, args...).CombinedOutput(); err != nil {
-		return fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}

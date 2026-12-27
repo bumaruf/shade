@@ -71,7 +71,8 @@ recebe.
 No Windows, o job de testes do CI roda `go test -tags e2e ./e2e/winservice/`,
 com o `shade.exe` de janela que a release publica, no gerenciador de serviços de
 verdade: a instalação (serviço, atalho, links e a entrada na lista de apps) e a
-desinstalação.
+desinstalação. Instala também o WireSock de verdade, como SYSTEM, a conta do
+serviço: por isso esse job depende do site do WireSock.
 
 O `shade.exe` instalado também se atualiza ali, por releases que o teste publica com uma chave dele: duas seguidas, com
 a janela se reabrindo em cada uma, e uma terceira que diz ser a versão antiga e
