@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -53,14 +54,15 @@ func listen(opts *Options) (net.Listener, gate, error) {
 	return ln, &unixGate{uid: uid, socket: socket}, nil
 }
 
-// socketIn is the socket in the unit's own folder, the first of its RuntimeDirectory: v2.0.0's
-// unit lists another after it.
+// socketIn is the socket in the unit's RuntimeDirectory: the one clients dial, when its folder is
+// there. v2.0.0's unit, which updates don't rewrite, lists /run/govpn too, and systemd may put it
+// first whatever the unit's order.
 func socketIn(runtimeDirectory string) string {
-	dir, _, _ := strings.Cut(runtimeDirectory, ":")
-	if dir == "" {
+	dirs := strings.Split(runtimeDirectory, ":")
+	if dirs[0] == "" || slices.Contains(dirs, filepath.Dir(control.SocketPath)) {
 		return control.SocketPath
 	}
-	return filepath.Join(dir, "control.sock")
+	return filepath.Join(dirs[0], "control.sock")
 }
 
 // acceptable lets in root and the owner.

@@ -13,6 +13,7 @@ func TestTheSocketIsInTheUnitsOwnFolder(t *testing.T) {
 		"":                      control.SocketPath,
 		"/run/other":            "/run/other/control.sock",
 		"/run/shade:/run/govpn": "/run/shade/control.sock",
+		"/run/govpn:/run/shade": "/run/shade/control.sock",
 	} {
 		if got := socketIn(env); got != want {
 			t.Errorf("socketIn(%q) = %q, want %q", env, got, want)
